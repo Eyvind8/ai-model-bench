@@ -2,7 +2,7 @@
 
 Local bench for testing and comparing LLMs (free API tiers first): same task across several models, compared by quality, speed, stability and output format.
 
-Spec: [TZ.md](TZ.md).
+Spec: [TZ.md](TZ.md). User guide (Ukrainian): [docs/USER_GUIDE.md](docs/USER_GUIDE.md), architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Quick start
 
