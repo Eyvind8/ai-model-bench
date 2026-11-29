@@ -15,7 +15,8 @@
         @if ($adhoc)
             <div>
                 <label class="label" for="input">Текст</label>
-                <textarea id="input" name="input" rows="12" class="input" placeholder="Вставте текст статті або будь-який вхід для сценарію" required>{{ old('input') }}</textarea>
+                <textarea id="input" name="input" rows="12" class="input" placeholder="Вставте текст статті або посилання на неї" required>{{ old('input') }}</textarea>
+                <p class="text-xs muted mt-1">Якщо вставити тільки посилання, стенд сам завантажить статтю і відправить моделям її текст (моделі не відкривають посилання).</p>
             </div>
         @else
             <div class="grid gap-3 sm:grid-cols-3">

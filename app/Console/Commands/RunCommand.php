@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Articles\ArticleFetchException;
 use App\Models\Result;
+use App\Runs\AdhocInputResolver;
 use App\Runs\ForecastLine;
 use App\Runs\RunForecaster;
 use App\Runs\RunLauncher;
@@ -16,7 +18,7 @@ class RunCommand extends Command
     protected $signature = 'bench:run
         {--scenario=digest-article : Scenario slug}
         {--dataset= : Dataset id}
-        {--input= : Ad-hoc text instead of a dataset}
+        {--input= : Ad-hoc text (or one article URL) instead of a dataset}
         {--input-file= : Ad-hoc text from a file}
         {--models=* : provider:glob patterns (default: all enabled models)}
         {--repeats=1 : Repeat every request N times (consistency)}
@@ -26,13 +28,13 @@ class RunCommand extends Command
 
     protected $description = 'Run a scenario over a dataset (or ad-hoc text) on several models';
 
-    public function handle(RunRequestFactory $factory, RunForecaster $forecaster, RunPlanner $planner, RunLauncher $launcher): int
+    public function handle(RunRequestFactory $factory, RunForecaster $forecaster, RunPlanner $planner, RunLauncher $launcher, AdhocInputResolver $inputs): int
     {
         try {
             $request = $factory->make(
                 (string) $this->option('scenario'),
                 $this->option('dataset') !== null ? (int) $this->option('dataset') : null,
-                $this->adhocInput(),
+                $inputs->resolve($this->adhocInput()),
                 array_values($this->option('models')),
                 max(1, (int) $this->option('repeats')),
                 $this->option('limit') !== null ? (int) $this->option('limit') : null,
@@ -44,7 +46,7 @@ class RunCommand extends Command
             }
 
             $run = $planner->plan($request);
-        } catch (InvalidArgumentException $e) {
+        } catch (InvalidArgumentException|ArticleFetchException $e) {
             $this->error($e->getMessage());
 
             return self::FAILURE;
