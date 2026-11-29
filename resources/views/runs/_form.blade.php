@@ -90,10 +90,21 @@
                 fetch('{{ route('runs.forecast') }}', { method: 'POST', body: data, headers: { 'Accept': 'application/json' } })
                     .then(async r => {
                         const body = await r.json();
-                        if (!r.ok) { this.lines = []; this.error = body.message || 'Заповніть форму'; return; }
+                        if (!r.ok) { this.lines = []; this.error = this.hint(body); return; }
                         this.error = ''; this.lines = body.lines;
                     })
                     .catch(() => { this.error = 'Прогноз недоступний'; });
+            },
+            // Validation errors of an unfinished form are not errors: tell what is missing.
+            hint(body) {
+                const errors = body.errors || {};
+                if (errors.input) return 'Вставте текст або посилання на статтю - тут зʼявиться прогноз запитів.';
+                if (errors.dataset_id) return 'Виберіть датасет - тут зʼявиться прогноз запитів.';
+                if (errors.model_ids) return 'Відмітьте хоча б одну модель.';
+                if (errors.repeats || errors.limit) return 'Перевірте поля «Повторів» і «Перші N статей».';
+                if (body.message === 'No models selected') return 'Відмітьте хоча б одну модель.';
+                if (String(body.message || '').startsWith('Nothing to send')) return 'У датасеті немає статей з текстом.';
+                return body.message || 'Заповніть форму, щоб побачити прогноз.';
             },
         };
     }
