@@ -5,6 +5,14 @@
     <x-providers :providers="$providers" />
     <p class="text-sm muted">Ключі задаються в <span class="mono">.env</span>, потім <span class="mono">make restart</span>. Моделі та сценарії - у <span class="mono">config/bench.php</span> і <span class="mono">config/scenarios.php</span>.</p>
 
+    @if ($leaders)
+        <div class="flex items-center justify-between pt-2">
+            <h2 class="text-lg font-semibold">Лідери</h2>
+            <a class="link text-sm" href="{{ route('arena.index') }}">Арена →</a>
+        </div>
+        <x-leaders :leaders="$leaders" />
+    @endif
+
     <div class="flex items-center justify-between pt-2">
         <h2 class="text-lg font-semibold">Останні прогони</h2>
         <a class="link text-sm" href="{{ route('runs.index') }}">Усі прогони →</a>

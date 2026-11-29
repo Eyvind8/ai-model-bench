@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Articles\ArticleFetchException;
 use App\Evaluation\QualityReportBuilder;
 use App\Http\Requests\RunFormRequest;
 use App\Models\Dataset;
 use App\Models\LlmModel;
 use App\Models\Run;
 use App\Models\Scenario;
+use App\Runs\AdhocInputResolver;
 use App\Runs\ForecastLine;
 use App\Runs\Report\ResultsCsvExporter;
 use App\Runs\Report\RunMatrixBuilder;
@@ -59,10 +61,16 @@ class RunController extends Controller
         ], $lines)]);
     }
 
-    public function store(RunFormRequest $request, RunRequestFactory $factory, RunPlanner $planner, RunLauncher $launcher): RedirectResponse
+    public function store(RunFormRequest $request, RunRequestFactory $factory, RunPlanner $planner, RunLauncher $launcher, AdhocInputResolver $inputs): RedirectResponse
     {
         try {
-            $run = $planner->plan($this->runRequest($request, $factory));
+            $input = $inputs->resolve($request->adhocInput());
+        } catch (ArticleFetchException $e) {
+            return back()->withErrors(['input' => 'Не вдалося прочитати статтю за посиланням: '.$e->getMessage()])->withInput();
+        }
+
+        try {
+            $run = $planner->plan($this->runRequest($request, $factory, $input));
         } catch (InvalidArgumentException $e) {
             return back()->withErrors(['run' => $e->getMessage()])->withInput();
         }
@@ -117,12 +125,12 @@ class RunController extends Controller
         }, "run-{$run->id}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    private function runRequest(RunFormRequest $request, RunRequestFactory $factory): RunRequest
+    private function runRequest(RunFormRequest $request, RunRequestFactory $factory, ?string $input = null): RunRequest
     {
         return $factory->make(
             scenarioSlug: (string) Scenario::query()->whereKey($request->integer('scenario_id'))->value('slug'),
             datasetId: $request->datasetId(),
-            input: $request->adhocInput(),
+            input: $input ?? $request->adhocInput(),
             repeats: max(1, $request->integer('repeats', 1)),
             limit: $request->filled('limit') ? $request->integer('limit') : null,
             modelIds: $request->modelIds(),

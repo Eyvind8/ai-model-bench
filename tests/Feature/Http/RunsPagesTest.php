@@ -96,6 +96,45 @@ class RunsPagesTest extends TestCase
         Queue::assertPushed(ExecuteResultJob::class, 1);
     }
 
+    public function test_playground_accepts_article_url(): void
+    {
+        $this->fakeDns();
+        Http::fake(['news.test/*' => Http::response($this->fixture('articles/article.html'), 200, ['Content-Type' => 'text/html'])]);
+
+        $this->post('/runs', [
+            'scenario_id' => $this->digest()->id,
+            'input' => '  https://news.test/nbu  ',
+            'model_ids' => [$this->qwen()->id],
+        ])->assertRedirect();
+
+        $input = (string) $this->lastRun()->adhoc_input;
+        $this->assertStringStartsWith('НБУ знизив облікову ставку', $input);
+        $this->assertStringContainsString('Наступне засідання правління', $input);
+        $this->assertStringNotContainsString('Реклама', $input);
+        $this->assertStringContainsString('НБУ знизив облікову ставку', $this->lastRun()->results()->first()->request_json['messages'][1]['content']);
+    }
+
+    public function test_playground_url_that_cannot_be_read_returns_error(): void
+    {
+        $this->fakeDns();
+        Http::fake(['news.test/*' => Http::response($this->fixture('articles/short.html'), 200, ['Content-Type' => 'text/html'])]);
+
+        $this->post('/runs', ['scenario_id' => $this->digest()->id, 'input' => 'https://news.test/paywall', 'model_ids' => [$this->qwen()->id]])
+            ->assertSessionHasErrors('input');
+
+        $this->assertSame(0, Run::query()->count());
+    }
+
+    public function test_text_with_url_inside_is_sent_as_text(): void
+    {
+        Http::fake();
+
+        $this->post('/runs', ['scenario_id' => $this->digest()->id, 'input' => 'Read https://news.test/a please', 'model_ids' => [$this->qwen()->id]]);
+
+        $this->assertSame('Read https://news.test/a please', $this->lastRun()->adhoc_input);
+        Http::assertNothingSent();
+    }
+
     public function test_store_validation(): void
     {
         $this->post('/runs', ['scenario_id' => $this->digest()->id, 'model_ids' => []])

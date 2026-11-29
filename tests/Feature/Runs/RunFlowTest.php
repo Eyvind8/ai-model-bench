@@ -256,4 +256,17 @@ class RunFlowTest extends TestCase
         $models = $this->lastRun()->models()->with('provider')->get()->map(fn ($m) => $m->provider->code)->unique()->all();
         $this->assertSame(['groq'], array_values($models));
     }
+
+    public function test_cli_input_can_be_an_article_url(): void
+    {
+        $this->fakeDns();
+        Http::fake([
+            'news.test/*' => Http::response($this->fixture('articles/article.html'), 200, ['Content-Type' => 'text/html']),
+            self::CHAT => Http::response($this->reply()),
+        ]);
+
+        $this->artisan('bench:run', ['--input' => 'https://news.test/nbu', '--models' => ['groq:qwen*'], '--sync' => true])->assertSuccessful();
+
+        $this->assertStringStartsWith('НБУ знизив облікову ставку', (string) $this->lastRun()->adhoc_input);
+    }
 }

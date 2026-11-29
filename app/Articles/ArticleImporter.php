@@ -2,27 +2,20 @@
 
 namespace App\Articles;
 
-use App\Contracts\ArticleExtractorInterface;
-use App\Contracts\ArticleFetcherInterface;
 use App\Enums\FetchStatus;
 use App\Jobs\FetchArticleJob;
 use App\Models\Dataset;
 use App\Models\DatasetItem;
 use Illuminate\Contracts\Bus\Dispatcher;
-use Illuminate\Contracts\Config\Repository;
 
 /**
- * Turns URLs into dataset items: queues them, then downloads, extracts and normalizes the text.
+ * Turns URLs into dataset items: queues them, then reads the article (ArticleReader) in the worker.
  */
 final class ArticleImporter
 {
     public function __construct(
-        private readonly ArticleFetcherInterface $fetcher,
-        private readonly ArticleExtractorInterface $extractor,
-        private readonly ArticleTextNormalizer $normalizer,
-        private readonly LanguageDetector $languages,
+        private readonly ArticleReader $reader,
         private readonly Dispatcher $bus,
-        private readonly Repository $config,
     ) {}
 
     /**
@@ -63,45 +56,18 @@ final class ArticleImporter
     public function process(DatasetItem $item, bool $download = true): void
     {
         try {
-            $html = $download || $item->source_html === null ? $this->download($item) : $item->source_html;
-            $this->fill($item, $this->extractor->extract($html, (string) $item->source_url));
+            $article = $this->reader->read((string) $item->source_url, $download ? null : $item->source_html);
         } catch (ArticleFetchException $e) {
             $item->update(['fetch_status' => FetchStatus::Failed, 'fetch_error' => $e->getMessage()]);
-        }
-    }
 
-    private function download(DatasetItem $item): string
-    {
-        $page = $this->fetcher->fetch((string) $item->source_url);
-        $item->update(['source_html' => $page->html]);
-
-        return $page->html;
-    }
-
-    private function fill(DatasetItem $item, ExtractedArticle $article): void
-    {
-        $normalized = $this->normalizer->normalize($article->text, (int) $this->config->get('bench.articles.max_chars', 12000));
-        $minChars = (int) $this->config->get('bench.articles.min_chars', 500);
-
-        if ($normalized->originalChars < $minChars) {
-            throw new ArticleFetchException(sprintf(
-                'Text too short (%d chars, min %d): paywall, JS rendering or empty page. Fill the text manually.',
-                $normalized->originalChars,
-                $minChars,
-            ));
+            return;
         }
 
         $item->update([
             'title' => $item->title ?? $article->title,
-            'input' => $normalized->text,
-            'meta_json' => array_filter([
-                'site' => parse_url((string) $item->source_url, PHP_URL_HOST),
-                'author' => $article->author,
-                'published_at' => $article->publishedAt,
-                'lang' => $article->lang ?? $this->languages->detect($normalized->text),
-                'chars' => $normalized->originalChars,
-                'truncated' => $normalized->truncated ?: null,
-            ], fn ($v) => $v !== null),
+            'input' => $article->text,
+            'source_html' => $article->html,
+            'meta_json' => $article->meta,
             'fetch_status' => FetchStatus::Ok,
             'fetch_error' => null,
         ]);

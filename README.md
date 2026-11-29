@@ -61,8 +61,9 @@ new metric = class implementing `App\Contracts\MetricInterface` + one line. Afte
 
 ## Web UI
 
-http://localhost:8011 - providers and models (enable, sync, ping), scenarios, datasets (URL/file/manual import,
-paste text for failed downloads, reference labeling with keys 1-9/0), playground, new run with request forecast,
+http://localhost:8011 - dashboard with a cross-run model leaderboard, providers and models (enable, sync, ping), scenarios,
+datasets (URL/file/manual import, paste text for failed downloads, reference labeling with keys 1-9/0),
+playground (text or a single article URL - the article is downloaded and its text is sent), new run with request forecast,
 run page (live progress, per-model summary, latency, score heatmap article x model, answers side by side),
 answer details with 1-5 human rating, CSV export.
 
@@ -98,7 +99,7 @@ php artisan bench:dataset:import {file} --name=|--dataset=
 php artisan bench:dataset:fetch-urls {urls*} [--file=urls.txt] --name=|--dataset=
 php artisan bench:dataset:refetch {dataset} [--failed] [--download]
 php artisan bench:dataset:list [dataset]
-php artisan bench:run --dataset=|--input=|--input-file= [--scenario=] [--models=*] [--repeats=] [--limit=] [--sync] [--dry-run]
+php artisan bench:run --dataset=|--input=<text or URL>|--input-file= [--scenario=] [--models=*] [--repeats=] [--limit=] [--sync] [--dry-run]
 php artisan bench:report {run}
 php artisan bench:runs
 php artisan bench:limits [--provider=]
